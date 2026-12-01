@@ -1,0 +1,6 @@
+export * from './shared'
+export { furnishBooks } from './books'
+export { furnishElectronics } from './electronics'
+export { furnishCafe } from './cafe'
+export { furnishNetcafe } from './netcafe'
+export { furnishGym } from './gym'

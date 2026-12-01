@@ -1,0 +1,2450 @@
+:root {
+  --ink: #eef2f7;
+  --ink-dim: rgba(238, 242, 247, 0.66);
+  --night: #0b1424;
+  --neon: #ff4d6d;
+  --amber: #ffb347;
+  --panel: rgba(10, 16, 28, 0.82);
+  --line: rgba(255, 255, 255, 0.14);
+  --sans: 'Helvetica Neue', 'PingFang HK', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+#gl {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+#fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Jumping to another part of the night: a fade through black. */
+#jump-fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+
+#jump-fade.on {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.5s ease;
+}
+
+/* The page never scrolls: scrolling only asks for the next stop. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#gl {
+  touch-action: none;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: max(20px, env(safe-area-inset-top)) 24px 24px;
+}
+
+.top {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+/* Sound on/off: a small speaker beside the clock, waves when playing, a cross when not. */
+.sound {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  opacity: 0.75;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.sound:hover,
+.sound:focus-visible {
+  opacity: 1;
+  outline: none;
+}
+
+.sound svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sound-speaker {
+  fill: currentColor;
+}
+
+.sound[aria-pressed='true'] .sound-off,
+.sound[aria-pressed='false'] .sound-waves {
+  display: none;
+}
+
+/* The parts of the night, sliding out to the left of the clock while you hover it. */
+.chapters {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 6px;
+  background: rgba(10, 14, 22, 0.72);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(12px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    visibility 0s 0.25s;
+}
+
+.tools:hover .chapters,
+.tools:focus-within .chapters {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.chapters button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-dim);
+  font: 500 10px var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.chapters .zh {
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+
+.chapters button:hover,
+.chapters button:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+  outline: none;
+}
+
+.chapters button[aria-current='true'] {
+  box-shadow: inset 0 -2px 0 #e8d6a8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chapters {
+    transform: none;
+  }
+}
+
+/* The clock: a plain black-and-white face telling the story's time. Pressing it speeds the night
+   up; the faster it runs, the redder the face. */
+.clock {
+  --face: #f2f1ee;
+  --hands: #0d0d0f;
+  pointer-events: auto;
+  display: block;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.clock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.clock-face {
+  fill: var(--face);
+  transition: fill 0.35s;
+}
+
+.clock-ticks,
+.clock-hour,
+.clock-minute {
+  stroke: var(--hands);
+  stroke-linecap: round;
+  transition: stroke 0.35s;
+}
+
+.clock-ticks {
+  stroke-width: 1.2;
+}
+
+.clock-hour {
+  stroke-width: 2.2;
+}
+
+.clock-minute {
+  stroke-width: 1.5;
+}
+
+.clock-pin {
+  fill: var(--hands);
+  transition: fill 0.35s;
+}
+
+.clock[data-speed='2'] {
+  --face: #f3c9c6;
+  --hands: #2a0b0b;
+}
+
+.clock[data-speed='3'] {
+  --face: #e98f88;
+  --hands: #3a0808;
+}
+
+.clock:hover {
+  transform: scale(1.08);
+}
+
+.clock:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Titles: a place's name, Chinese and English, between two corner brackets (top left, bottom
+   right). Opening, the brackets appear as a small square at the centre and sweep out to the
+   corners, then the name fades in between them. Closing, the brackets sweep straight back in,
+   clipping the name away between them as they go, and are gone. Used for each section and for the
+   loading screen. */
+.slot {
+  --ease: cubic-bezier(0.65, 0, 0.35, 1);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  transform: translate(-50%, -50%);
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.6),
+    0 0 24px rgba(0, 0, 0, 0.55);
+  visibility: hidden;
+  transition: visibility 0s 0.8s;
+}
+
+.slot.show {
+  visibility: visible;
+  transition: none;
+}
+
+/* Closed: both brackets at the centre, shrunk to nothing. Closing, they sweep in first and only
+   shrink away as they're nearly there. */
+.slot::before,
+.slot::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 0;
+  border: 0 solid rgba(238, 242, 247, 0.9);
+  opacity: 0;
+  transition:
+    top 0.7s var(--ease),
+    left 0.7s var(--ease),
+    right 0.7s var(--ease),
+    bottom 0.7s var(--ease),
+    width 0.24s ease-in 0.5s,
+    height 0.24s ease-in 0.5s,
+    opacity 0s linear 0.75s;
+}
+
+.slot::before {
+  top: 50%;
+  left: 50%;
+  border-width: 1px 0 0 1px;
+}
+
+.slot::after {
+  right: 50%;
+  bottom: 50%;
+  border-width: 0 1px 1px 0;
+}
+
+/* Open: out at the corners. */
+.slot.show::before,
+.slot.show::after {
+  width: 28px;
+  height: 28px;
+  opacity: 1;
+  transition:
+    opacity 0.2s ease,
+    top 0.8s var(--ease) 0.2s,
+    left 0.8s var(--ease) 0.2s,
+    right 0.8s var(--ease) 0.2s,
+    bottom 0.8s var(--ease) 0.2s,
+    width 0.8s var(--ease) 0.2s,
+    height 0.8s var(--ease) 0.2s;
+}
+
+.slot.show::before {
+  top: 0;
+  left: 0;
+}
+
+.slot.show::after {
+  right: 0;
+  bottom: 0;
+}
+
+/* The name: fades in once the brackets are open; closing, it is clipped to the space between the
+   brackets as they sweep in (no fade). */
+.slot-text {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  padding: 22px 40px;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0;
+  clip-path: inset(50% 50%);
+  transition:
+    clip-path 0.7s var(--ease),
+    opacity 0s linear 0.7s;
+}
+
+.slot.show .slot-text {
+  opacity: 1;
+  clip-path: inset(0);
+  transition:
+    clip-path 0s,
+    opacity 0.6s ease 0.95s;
+}
+
+/* Before it closes, the name blinks twice, off and on quickly; the corners stay put. */
+.slot.show.blink .slot-text {
+  animation: slot-blink 0.6s linear;
+}
+
+@keyframes slot-blink {
+  0%,
+  12% {
+    opacity: 1;
+  }
+  15%,
+  32% {
+    opacity: 0.08;
+  }
+  35%,
+  52% {
+    opacity: 1;
+  }
+  55%,
+  72% {
+    opacity: 0.08;
+  }
+  75%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot.show.blink .slot-text {
+    animation: none;
+  }
+}
+
+.slot .zh {
+  font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.slot .sep {
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 300;
+  color: var(--ink-dim);
+}
+
+.slot .en {
+  font-size: clamp(12px, 1.2vw, 15px);
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot::before,
+  .slot.show::before {
+    top: 0;
+    left: 0;
+  }
+
+  .slot::after,
+  .slot.show::after {
+    right: 0;
+    bottom: 0;
+  }
+
+  .slot::before,
+  .slot::after,
+  .slot.show::before,
+  .slot.show::after {
+    width: 28px;
+    height: 28px;
+    transition: opacity 0.4s ease;
+  }
+
+  .slot-text,
+  .slot.show .slot-text {
+    clip-path: none;
+    transition: opacity 0.4s ease;
+  }
+}
+
+/* The loading screen: night-dark, the title in the middle; lifts away once the city is ready. */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #05080f;
+  transition: opacity 0.9s ease;
+}
+
+.loader.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* "Loading..." under the title, its dots pulsing one after another. Only opacity animates, which
+   the browser keeps running even while the page is busy building the city. */
+.loader-status {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 58px);
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  opacity: 0;
+  animation: loader-status 0.6s ease 1.2s forwards;
+}
+
+/* Once everything's ready: "Click to enter" in place of "Loading..." (the click also lets the
+   browser play sound from the start). The whole screen takes the click. */
+.loader-enter {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 52px);
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  font: 500 11px var(--sans);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+}
+
+.loader.ready {
+  cursor: pointer;
+}
+
+.loader.ready .loader-enter {
+  visibility: visible;
+  animation:
+    loader-status 0.5s ease 0.2s forwards,
+    loader-breathe 2.4s ease-in-out 0.7s infinite;
+}
+
+.loader.ready .loader-status {
+  animation: loader-status-out 0.3s ease forwards;
+}
+
+.loader.closing .loader-enter {
+  visibility: visible;
+  animation: loader-status-out 0.3s ease forwards;
+}
+
+.loader-enter:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@keyframes loader-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader.ready .loader-enter {
+    animation: loader-status 0.5s ease 0.2s forwards;
+  }
+}
+
+.loader.closing .loader-status {
+  animation: loader-status-out 0.3s ease forwards;
+}
+
+@keyframes loader-status-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.loader-status span {
+  animation: loader-dot 1.2s ease-in-out infinite;
+}
+
+.loader-status span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.loader-status span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes loader-status {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes loader-dot {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-status span {
+    animation: none;
+  }
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+h1,
+h2 {
+  margin: 0 0 8px;
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+h1 {
+  font-size: clamp(36px, 6vw, 64px);
+}
+
+h2 {
+  font-size: clamp(26px, 4vw, 40px);
+}
+
+.placeholder {
+  font-style: italic;
+}
+
+/* Map credit, required by the OpenStreetMap licence. */
+.credit {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 12px;
+  color: rgba(238, 242, 247, 0.6);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.credit a {
+  color: inherit;
+}
+
+/* Dialogue: lines of text along the bottom of the screen over a soft dark fade, with a thin
+   ornamented rule above and a small marker that bobs when the line is done. Click to go on. */
+.dialogue {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  /* The line of text sits on the lower-third line of the screen. */
+  padding: 110px 24px max(60px, calc(28vh - 36px));
+  background: linear-gradient(to top, rgba(3, 6, 12, 0.72), rgba(3, 6, 12, 0.5) 50%, rgba(3, 6, 12, 0));
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s,
+    visibility 0s 0.45s;
+}
+
+.dialogue.open {
+  pointer-events: auto;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s;
+}
+
+.dialogue-box {
+  position: relative;
+  width: min(720px, 100%);
+  text-align: center;
+}
+
+/* Who's speaking, in gold above the line, as games show it. */
+.dialogue-name {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #ecd49a;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* The rule between the name and the line: a hairline fading out both ways, a diamond at its centre. */
+.dialogue-rule {
+  position: relative;
+  display: block;
+  width: min(360px, 70%);
+  height: 1px;
+  margin: 0 auto 14px;
+  background: linear-gradient(to right, rgba(232, 214, 168, 0), rgba(232, 214, 168, 0.6), rgba(232, 214, 168, 0));
+}
+
+.dialogue-rule::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #e8d6a8;
+}
+
+.dialogue-text {
+  margin: 0;
+  min-height: 1.6em;
+  font-size: clamp(16px, 1.1vw + 10px, 20px);
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  color: #f4f2ec;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* Done typing: a small downward marker, bobbing gently. */
+.dialogue-more {
+  position: absolute;
+  left: 50%;
+  bottom: -22px;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid #e8d6a8;
+  transition: opacity 0.2s;
+  animation: dialogue-more 1.2s ease-in-out infinite;
+}
+
+.dialogue.typing .dialogue-more {
+  opacity: 0;
+}
+
+/* Scrolled while someone's talking: a small shake, and the marker brightens, to say "click". */
+.dialogue.nudge .dialogue-box {
+  animation: dialogue-nudge 0.42s ease-in-out;
+}
+
+.dialogue.nudge .dialogue-more {
+  opacity: 1;
+  filter: brightness(1.4);
+}
+
+@keyframes dialogue-nudge {
+  20% {
+    transform: translateX(-5px);
+  }
+  45% {
+    transform: translateX(4px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogue.nudge .dialogue-box {
+    animation: none;
+  }
+}
+
+@keyframes dialogue-more {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogue-more {
+    animation: none;
+  }
+}
+
+/* The map credit steps aside while someone is talking. */
+.credit {
+  transition: opacity 0.45s;
+}
+
+#overlay:has(.dialogue.open) .credit {
+  opacity: 0;
+}
+
+/* It credits the street's map, so it shows only while you're out on the street. */
+.credit.away {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.45s,
+    visibility 0s 0.45s;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.next {
+  position: absolute;
+  right: 24px;
+  bottom: 30px;
+  pointer-events: auto;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.next:hover,
+.next:focus-visible {
+  color: var(--ink);
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Keyboard access to the shops: visually hidden until focused. */
+/* The lane's tip: a small red alert dot, top left, its message sliding out beside it. It opens by
+   itself when you reach the shops, then folds back to the dot; hover or tap the dot to read it
+   again. */
+.tip {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.tip[hidden] {
+  display: none;
+}
+
+.tip-dot {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #e5303c;
+  color: #fff;
+  font: 700 14px/24px var(--sans);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 0 0 0 rgba(229, 48, 60, 0.55);
+  animation: tip-pulse 2.4s ease-out infinite;
+}
+
+.tip-dot:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.tip-text {
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: rgba(10, 14, 22, 0.78);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.tip.open .tip-text,
+.tip:hover .tip-text {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes tip-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(229, 48, 60, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 10px rgba(229, 48, 60, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip-dot {
+    animation: none;
+  }
+
+  .tip-text {
+    transform: none;
+  }
+}
+
+.shop-list {
+  position: absolute;
+  top: 60px;
+  left: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: auto;
+}
+
+.shop-list button {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shop-list button:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+.panel {
+  position: fixed;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(380px, calc(100vw - 48px));
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.panel h2 {
+  font-size: 28px;
+}
+
+.panel p {
+  color: var(--ink-dim);
+  line-height: 1.55;
+}
+
+.panel-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 22px;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+body.hovering {
+  cursor: pointer;
+}
+
+.debug {
+  position: fixed;
+  left: 8px;
+  top: 50px;
+  font: 11px/1.4 ui-monospace, monospace;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 6px 8px;
+  white-space: pre;
+}
+
+@media (max-width: 600px) {
+  .credit {
+    white-space: normal;
+    width: calc(100% - 32px);
+    text-align: center;
+  }
+  /* Still centred (it's placed by its middle), just tighter so the widest name fits. */
+  .slot {
+    max-width: calc(100% - 32px);
+  }
+  .slot-text {
+    gap: 10px;
+    padding: 18px 22px;
+  }
+  .slot .en {
+    letter-spacing: 0.2em;
+  }
+  #overlay {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .panel {
+    top: auto;
+    bottom: 16px;
+    right: 16px;
+    transform: none;
+  }
+}
+
+
+/* Sound, top left just under where the lane's tip appears: the speaker mutes, and hovering it (or
+   focusing anything in it) drops down a slider for each kind of sound. */
+.mixer {
+  position: absolute;
+  top: calc(max(20px, env(safe-area-inset-top)) + 38px);
+  left: 23px;
+  pointer-events: auto;
+}
+
+.mixer-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -6px;
+  display: grid;
+  gap: 8px;
+  width: 260px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(10, 14, 22, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s 0.2s;
+}
+
+/* Bridges the gap between the speaker and the panel, so the pointer can cross it. */
+.mixer-panel::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
+}
+
+.mixer:hover .mixer-panel,
+.mixer:focus-within .mixer-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.mixer-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 26px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.mixer-row:hover {
+  color: var(--ink);
+}
+
+.mixer-name {
+  white-space: nowrap;
+}
+
+.mixer-row input {
+  width: 100%;
+  margin: 0;
+  accent-color: #e8d6a8;
+  cursor: pointer;
+}
+
+.mixer-value {
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
+/* Muted: the sliders still work, but show that nothing is playing. */
+.mixer:has(.sound[aria-pressed='false']) .mixer-row {
+  opacity: 0.55;
+}
+
+/* ---- inside a shop ---------------------------------------------------------------------------- */
+/* The way back out sits where the lane's tip was; the labels float over the shelves that glow. */
+.visit {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.visit[hidden] {
+  display: none;
+}
+
+.visit-back {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 24px;
+  padding: 6px 12px 6px 10px;
+  font: 500 13px/1.2 var(--sans);
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  background: rgba(10, 14, 22, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity 0.4s ease 0.3s,
+    transform 0.4s ease 0.3s,
+    background 0.2s;
+}
+
+.visit.in .visit-back {
+  opacity: 1;
+  transform: none;
+}
+
+.visit-back:hover,
+.visit-back:focus-visible {
+  background: rgba(24, 30, 44, 0.9);
+  outline: none;
+}
+
+.visit-back:focus-visible {
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+.visit-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: -10px;
+  padding: 6px 12px 6px 9px;
+  font: 500 13px/1.2 var(--sans);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #fff4dc;
+  background: rgba(20, 14, 8, 0.7);
+  border: 1px solid rgba(255, 214, 140, 0.45);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.35s ease,
+    border-color 0.2s,
+    background 0.2s;
+}
+
+/* The glow alone says what to click: the labels stay hidden, and only show for keyboard users
+   tabbing to them. */
+.visit-spot.show:focus-visible {
+  opacity: 1;
+}
+
+.visit-spot.lit,
+.visit-spot:hover,
+.visit-spot:focus-visible {
+  background: rgba(46, 32, 14, 0.88);
+  border-color: rgba(255, 214, 140, 0.95);
+  outline: none;
+}
+
+
+.visit-spot-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd68c;
+  box-shadow: 0 0 0 0 rgba(255, 214, 140, 0.6);
+  animation: spot-pulse 2.2s ease-out infinite;
+}
+
+@keyframes spot-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 214, 140, 0.6);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 8px rgba(255, 214, 140, 0);
+  }
+}
+
+/* ---- a book, open in front of you -------------------------------------------------------------- */
+/* Its two pages, laid exactly over the 3D book's (visit.ts sets the spread's box each frame and
+   --ph, the page height, which everything on the pages is sized from). */
+.reader {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.reader[hidden] {
+  display: none;
+}
+
+.reader-spread {
+  position: absolute;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  --ph: 500px;
+}
+
+/* A book's two pages. */
+.reader-spread[data-layout='spread'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  /* Never too small to read on a phone: the pages scroll instead. */
+  font-size: max(10.5px, calc(var(--ph) * 0.036));
+  color: #2b2118;
+}
+
+.reader.open .reader-spread {
+  opacity: 1;
+}
+
+.reader-page {
+  position: relative;
+  margin: 1.4% 0;
+  padding: 11% 10% 9%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: #f3ead6;
+}
+
+/* The gutter: the paper darkens into the binding. */
+.reader-left {
+  margin-left: 0.6%;
+  background: linear-gradient(to left, rgba(80, 56, 30, 0.22), rgba(80, 56, 30, 0) 14%), #f3ead6;
+}
+
+.reader-right {
+  margin-right: 1.2%;
+  background: linear-gradient(to right, rgba(80, 56, 30, 0.22), rgba(80, 56, 30, 0) 14%), #f3ead6;
+}
+
+
+.reader-page h2 {
+  margin: 0 0 0.9em;
+  font: 400 2.1em/1.1 Georgia, 'Songti TC', serif;
+  letter-spacing: -0.01em;
+}
+
+.reader-intro {
+  margin: 0;
+  font: italic 1.15em/1.5 Georgia, 'Songti TC', serif;
+  color: #5a4a3a;
+}
+
+.reader-empty {
+  margin: 30% 0 0;
+  text-align: center;
+  font: italic 1.1em/1.6 Georgia, 'Songti TC', serif;
+  color: #7a6a58;
+}
+
+.reader-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: entry;
+}
+
+.reader-list li {
+  display: grid;
+  gap: 0.25em;
+  padding: 0 0 0.9em 1.8em;
+  margin: 0 0 0.9em;
+  border-bottom: 1px solid rgba(80, 56, 30, 0.2);
+  position: relative;
+  counter-increment: entry;
+}
+
+.reader-list li::before {
+  content: counter(entry) '.';
+  position: absolute;
+  left: 0;
+  top: 0.1em;
+  font: 1em/1.3 Georgia, serif;
+  color: #8a3a22;
+}
+
+.reader-entry-name {
+  font: 600 1.2em/1.3 Georgia, 'Songti TC', serif;
+  color: inherit;
+}
+
+a.reader-entry-name {
+  text-decoration: underline;
+  text-decoration-color: rgba(138, 58, 34, 0.5);
+  text-underline-offset: 0.18em;
+}
+
+a.reader-entry-name:hover {
+  color: #8a3a22;
+}
+
+.reader-entry-meta {
+  font: 0.9em/1.3 var(--sans);
+  letter-spacing: 0.04em;
+  color: #7a6a58;
+}
+
+.reader-entry-note {
+  font: 1em/1.5 Georgia, 'Songti TC', serif;
+  color: #4a3c2e;
+}
+
+.reader-close {
+  position: absolute;
+  top: -48px;
+  right: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font: 300 24px/34px var(--sans);
+  color: var(--ink);
+  background: rgba(10, 14, 22, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.reader-close:hover,
+.reader-close:focus-visible {
+  background: rgba(24, 30, 44, 0.95);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visit-spot-dot {
+    animation: none;
+  }
+}
+
+/* ---- a monitor's screen: a window on a dark desktop ---------------------------------------------- */
+.reader-spread[data-layout='screen'] {
+  font-size: max(11px, calc(var(--ph) * 0.038));
+  color: #e6e9ee;
+}
+
+.screen-desktop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 4.5% 6% 5%;
+  border-radius: 0.4%;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(124, 255, 143, 0.16), transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, rgba(80, 140, 255, 0.2), transparent 60%),
+    #0d1117;
+}
+
+.screen-window {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 0.7em;
+  background: rgba(24, 28, 35, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1.2em 3em rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.screen-bar {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.55em 0.9em;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.8em;
+  color: rgba(230, 233, 238, 0.6);
+}
+
+.screen-dots {
+  display: flex;
+  gap: 0.45em;
+}
+
+.screen-dots i {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.screen-dots i:nth-child(2) {
+  background: #febc2e;
+}
+
+.screen-dots i:nth-child(3) {
+  background: #28c840;
+}
+
+.screen-body {
+  flex: 1;
+  min-height: 0;
+  padding: 1.4em 1.8em 1.6em;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+
+.screen-body h2 {
+  margin: 0 0 0.35em;
+  font-size: 1.9em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.screen-intro {
+  margin: 0 0 1.2em;
+  color: rgba(230, 233, 238, 0.7);
+}
+
+.screen-empty {
+  margin: 2.4em 0 0;
+  padding: 1.2em;
+  text-align: center;
+  color: rgba(230, 233, 238, 0.55);
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 0.6em;
+}
+
+.screen-group {
+  margin: 1.2em 0 0.5em;
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(230, 233, 238, 0.5);
+}
+
+.screen-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.4em;
+}
+
+.screen-list li {
+  display: grid;
+  gap: 0.15em;
+  padding: 0.6em 0.8em;
+  border-radius: 0.5em;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.screen-entry-name {
+  font-weight: 600;
+  color: inherit;
+}
+
+a.screen-entry-name {
+  text-decoration: underline;
+  text-decoration-color: rgba(124, 255, 143, 0.5);
+  text-underline-offset: 0.18em;
+}
+
+.screen-entry-meta,
+.screen-entry-note {
+  font-size: 0.9em;
+  color: rgba(230, 233, 238, 0.65);
+}
+
+/* ---- a phone's screen: an app, light, with the shop's green ---------------------------------------- */
+.reader-spread[data-layout='phone'] {
+  font-size: max(11px, calc(var(--ph) * 0.027));
+  color: #15181d;
+}
+
+.phone-ui {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 11% / 5.2%;
+  background: #f4f5f7;
+  overflow: hidden;
+}
+
+.phone-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.1em 1.6em 0.4em;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.phone-battery {
+  width: 1.9em;
+  height: 0.85em;
+  border: 1.5px solid #15181d;
+  border-radius: 0.25em;
+  background: linear-gradient(to right, #15181d 70%, transparent 70%) content-box;
+  padding: 1.5px;
+}
+
+.phone-head {
+  padding: 1em 1.4em 0.8em;
+}
+
+
+.phone-head h2 {
+  margin: 0 0 0.3em;
+  font-size: 1.85em;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.phone-intro {
+  margin: 0;
+  color: #5b616b;
+}
+
+.phone-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0.4em 1.1em 1.4em;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.phone-empty {
+  margin: 2em 0.3em 0;
+  padding: 1.4em 1em;
+  text-align: center;
+  color: #6b717b;
+  background: #fff;
+  border-radius: 1em;
+}
+
+.phone-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.6em;
+}
+
+.phone-list li {
+  display: grid;
+  gap: 0.2em;
+  padding: 0.9em 1em;
+  border-radius: 1em;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.phone-entry-name {
+  font-weight: 600;
+  color: inherit;
+}
+
+a.phone-entry-name {
+  color: #1f9d48;
+}
+
+.phone-entry-meta,
+.phone-entry-note {
+  font-size: 0.9em;
+  color: #5b616b;
+}
+
+/* ---- a café's menu board: chalk-white on a dark board, the frame round it is the 3D board's ---- */
+.reader-spread[data-layout='menu'] {
+  font-size: max(11px, calc(var(--ph) * 0.035));
+  color: #efe8d8;
+}
+
+.menu-board {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8% 9% 6%;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(255, 236, 200, 0.12), transparent 65%),
+    #1c221f;
+}
+
+/* A chalk rule just in from the edge, as on the boards beside it. */
+.menu-board::before {
+  content: '';
+  position: absolute;
+  inset: 3.2%;
+  border: 1px solid rgba(239, 232, 216, 0.28);
+  pointer-events: none;
+}
+
+.menu-board h2 {
+  margin: 0 0 0.2em;
+  text-align: center;
+  font: italic 400 2.2em/1.1 Georgia, serif;
+}
+
+.menu-intro {
+  margin: 0 0 1.3em;
+  text-align: center;
+  font-size: 0.92em;
+  color: rgba(239, 232, 216, 0.68);
+}
+
+.menu-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.menu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.95em;
+}
+
+.menu-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+
+.menu-name {
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.menu-dots {
+  flex: 1;
+  min-width: 1em;
+  border-bottom: 1px dotted rgba(239, 232, 216, 0.35);
+}
+
+.menu-where {
+  font: italic 1em Georgia, serif;
+  color: #e8c48a;
+}
+
+.menu-how {
+  display: block;
+  margin-top: 0.2em;
+  font-size: 0.88em;
+  color: rgba(239, 232, 216, 0.66);
+}
+
+.menu-empty {
+  margin: 1.6em 0 0;
+  padding: 1.2em;
+  text-align: center;
+  font: italic 1em/1.5 Georgia, serif;
+  color: rgba(239, 232, 216, 0.72);
+  border: 1px dashed rgba(239, 232, 216, 0.28);
+}
+
+/* ---- an index card: ruled like the 3D card's back (its red line at 15.1% of the height, blue rules
+   every 5.73% from 22.4%), the title above the red line, the recipe below ------------------------- */
+.reader-spread[data-layout='card'] {
+  font-size: max(11px, calc(var(--ph) * 0.026));
+  color: #2c2a33;
+}
+
+.card-paper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fbf6ea;
+  box-shadow: 0 0.3em 1.2em rgba(0, 0, 0, 0.25);
+}
+
+.card-paper::before,
+.card-paper::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.card-paper::before {
+  top: 22.4%;
+  bottom: 0;
+  /* Tiled rather than a repeating gradient, which drops thin stripes at fractional sizes. */
+  background: linear-gradient(to bottom, rgba(96, 140, 196, 0.32) 1px, transparent 1px) 0 0 / 100% calc(var(--ph) * 0.0573) repeat-y;
+}
+
+.card-paper::after {
+  top: 15.1%;
+  height: 2px;
+  background: rgba(214, 86, 74, 0.55);
+}
+
+.card-top {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  height: calc(var(--ph) * 0.151);
+  padding: 0 8% 0.3em;
+  box-sizing: border-box;
+}
+
+.card-top h2 {
+  margin: 0;
+  overflow: hidden;
+  font: 400 1.9em/1.15 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #24345a;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  padding: 1.1em 8% 1.2em;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  line-height: 1.5;
+}
+
+.card-meta {
+  margin: 0 0 0.6em;
+  font-size: 0.92em;
+  color: #67616f;
+}
+
+.card-head {
+  margin: 1em 0 0.35em;
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #c2493d;
+}
+
+.card-ingredients,
+.card-steps {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.card-ingredients li {
+  margin: 0.12em 0;
+}
+
+.card-steps li {
+  margin: 0.35em 0;
+  padding-left: 0.2em;
+}
+
+.card-note {
+  margin: 1em 0 0;
+  font-style: italic;
+  color: #5d5866;
+}
+
+.card-empty {
+  margin: 2.2em 0 0;
+  text-align: center;
+  font: italic 1.05em/1.5 Georgia, serif;
+  color: #67616f;
+}
+
+.card-nav {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2em;
+  padding: 0.5em 0 0.9em;
+  background: #fbf6ea;
+}
+
+.card-turn {
+  display: grid;
+  place-items: center;
+  width: 2.2em;
+  height: 2.2em;
+  padding: 0;
+  font: 400 1.3em/1 var(--sans);
+  color: #2c2a33;
+  background: #fff;
+  border: 1px solid rgba(44, 42, 51, 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.card-turn:hover,
+.card-turn:focus-visible {
+  color: #c2493d;
+  border-color: #c2493d;
+  outline: none;
+}
+
+.card-count {
+  min-width: 3.2em;
+  text-align: center;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: #67616f;
+}
+
+/* ---- the VIP pod's curved screen: a game launcher, dark, on its achievements tab --------------- */
+.reader-spread[data-layout='launcher'] {
+  font-size: max(11px, calc(var(--ph) * 0.032));
+  color: #e8eaf0;
+}
+
+.launch-app {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(255, 59, 74, 0.16), transparent 60%),
+    #0f1117;
+}
+
+.launch-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  padding: 0.6em 1.2em;
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7d8290;
+  background: #0a0b10;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.launch-mark {
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 0.25em;
+  background: #ff3b4a;
+}
+
+.launch-on {
+  color: #fff;
+  box-shadow: inset 0 -2px 0 #ff3b4a;
+  padding-bottom: 0.2em;
+}
+
+.launch-online {
+  margin-left: auto;
+  color: #7dff8f;
+}
+
+.launch-head {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.9em 1.4em 0.7em;
+}
+
+.launch-head h2 {
+  margin: 0;
+  font-size: 1.6em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.launch-intro {
+  margin: 0.2em 0 0;
+  color: rgba(232, 234, 240, 0.65);
+}
+
+.launch-stats {
+  display: flex;
+  gap: 1.2em;
+  margin: 0;
+}
+
+.launch-stats div {
+  text-align: right;
+}
+
+.launch-stats dt {
+  font-size: 0.7em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7d8290;
+}
+
+.launch-stats dd {
+  margin: 0;
+  font-size: 1.3em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.launch-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 1.4em 1em;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.launch-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.6em;
+}
+
+.launch-game {
+  display: grid;
+  grid-template-columns: 3.6em 1fr;
+  gap: 0.9em;
+  padding: 0.7em;
+  border-radius: 0.5em;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.launch-cover {
+  display: grid;
+  place-items: center;
+  width: 3.6em;
+  height: 3.6em;
+  overflow: hidden;
+  border-radius: 0.4em;
+  font-weight: 800;
+  font-size: 1em;
+  color: rgba(255, 255, 255, 0.92);
+  background: linear-gradient(135deg, hsl(var(--hue, 350) 70% 52%), hsl(calc(var(--hue, 350) + 50) 70% 28%));
+}
+
+.launch-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.launch-info {
+  min-width: 0;
+}
+
+.launch-name {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 700;
+  color: inherit;
+}
+
+a.launch-name {
+  display: inline-block;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 59, 74, 0.6);
+  text-underline-offset: 0.18em;
+}
+
+.launch-meta {
+  margin: 0.15em 0 0;
+  font-size: 0.88em;
+  color: rgba(232, 234, 240, 0.62);
+}
+
+.launch-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-top: 0.45em;
+  font-size: 0.8em;
+  color: rgba(232, 234, 240, 0.7);
+}
+
+.launch-track {
+  flex: 1;
+  height: 0.45em;
+  border-radius: 1em;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.launch-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff3b4a, #ff8a5c);
+}
+
+.launch-done .launch-fill {
+  background: linear-gradient(90deg, #e2ba62, #ffe39a);
+}
+
+.launch-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  margin: 0.5em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launch-badges li {
+  padding: 0.15em 0.6em;
+  border-radius: 1em;
+  font-size: 0.78em;
+  color: #ffe39a;
+  background: rgba(226, 186, 98, 0.14);
+  border: 1px solid rgba(226, 186, 98, 0.35);
+}
+
+.launch-note {
+  margin: 0.45em 0 0;
+  font-size: 0.9em;
+  color: rgba(232, 234, 240, 0.75);
+}
+
+.launch-empty {
+  margin: 1.4em 0 0;
+  padding: 1.2em;
+  text-align: center;
+  color: rgba(232, 234, 240, 0.6);
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 0.6em;
+}
+
+/* On a short screen (a phone), keep to the title and the list. */
+@container (max-height: 260px) {
+  .launch-bar,
+  .launch-intro,
+  .launch-stats {
+    display: none;
+  }
+
+  .launch-head {
+    padding: 0.6em 1em 0.4em;
+  }
+
+  .launch-head h2 {
+    font-size: 1.25em;
+  }
+
+  .launch-body {
+    padding: 0 1em 0.6em;
+  }
+}
+
+/* ---- a trophy's plaque: black lacquer in a thin gold frame (as the 3D plaque's, 2% in) ---------- */
+.reader-spread[data-layout='plaque'] {
+  font-size: max(11px, calc(var(--ph) * 0.03));
+  color: #efe6d2;
+}
+
+.plaque-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 9% 9% 7%;
+  background: linear-gradient(135deg, #17181c, #0d0e11 50%, #16171b);
+  box-shadow:
+    inset 0 0 0 calc(var(--ph) * 0.02) #c99a3e,
+    0 0.4em 1.4em rgba(0, 0, 0, 0.4);
+}
+
+.plaque-face::before {
+  content: '';
+  position: absolute;
+  inset: 4.5%;
+  border: 1px solid rgba(226, 186, 98, 0.55);
+  pointer-events: none;
+}
+
+.plaque-kicker {
+  margin: 0;
+  text-align: center;
+  font: 600 0.72em/1 Georgia, serif;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: #e2ba62;
+}
+
+.plaque-face h2 {
+  margin: 0.45em 0 0.2em;
+  text-align: center;
+  font: 400 1.75em/1.1 Georgia, serif;
+  letter-spacing: 0.04em;
+  color: #f6e7bf;
+}
+
+.plaque-intro {
+  margin: 0 0 1em;
+  text-align: center;
+  font-size: 0.88em;
+  color: rgba(239, 230, 210, 0.62);
+}
+
+.plaque-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.plaque-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.8em;
+}
+
+.plaque-list li {
+  display: grid;
+  gap: 0.1em;
+  padding-bottom: 0.7em;
+  border-bottom: 1px solid rgba(226, 186, 98, 0.2);
+}
+
+.plaque-result {
+  font: 700 0.78em/1.2 Georgia, serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e2ba62;
+}
+
+.plaque-event {
+  font-weight: 600;
+  color: inherit;
+}
+
+a.plaque-event {
+  text-decoration: underline;
+  text-decoration-color: rgba(226, 186, 98, 0.5);
+  text-underline-offset: 0.18em;
+}
+
+.plaque-date,
+.plaque-note {
+  font-size: 0.86em;
+  color: rgba(239, 230, 210, 0.6);
+}
+
+.plaque-empty {
+  margin: 1.4em 0 0;
+  text-align: center;
+  font: italic 1em/1.5 Georgia, serif;
+  color: rgba(239, 230, 210, 0.7);
+}
+
+/* The gym's journey board: a whiteboard, written on in marker. */
+.reader-spread[data-layout='timeline'] {
+  font-size: max(11px, calc(var(--ph) * 0.03));
+  color: #1f2a3a;
+}
+
+.tl-board {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6.5% 7% 5%;
+  /* Faint ghosts of old writing, wiped off. */
+  background:
+    radial-gradient(ellipse 40% 12% at 72% 30%, rgba(120, 130, 150, 0.07), transparent 70%),
+    radial-gradient(ellipse 30% 9% at 24% 78%, rgba(120, 130, 150, 0.06), transparent 70%),
+    linear-gradient(160deg, #fbfcfd, #eef1f4);
+  box-shadow: 0 0.4em 1.4em rgba(0, 0, 0, 0.3);
+}
+
+.tl-board h2 {
+  margin: 0;
+  font: 400 2em/1.1 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #1d3f8a;
+}
+
+.tl-intro {
+  margin: 0.25em 0 0.9em;
+  font: 400 1em/1.4 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #42506a;
+}
+
+.tl-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.tl-list {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 7.5em;
+  list-style: none;
+}
+
+/* The line the milestones hang off, in lime marker. */
+.tl-list::before {
+  content: '';
+  position: absolute;
+  left: 6.1em;
+  top: 0.4em;
+  bottom: 0.4em;
+  width: 0.2em;
+  border-radius: 0.1em;
+  background: #7cbf1e;
+}
+
+.tl-list li {
+  position: relative;
+  padding: 0 0 1.1em;
+}
+
+.tl-list li::before {
+  content: '';
+  position: absolute;
+  left: -1.75em;
+  top: 0.3em;
+  width: 0.7em;
+  height: 0.7em;
+  border: 0.18em solid #7cbf1e;
+  border-radius: 50%;
+  background: #fbfcfd;
+}
+
+.tl-date {
+  position: absolute;
+  left: -7.5em;
+  top: 0.15em;
+  width: 5.2em;
+  text-align: right;
+  font: 700 0.85em/1.2 var(--sans);
+  letter-spacing: 0.04em;
+  color: #c2362b;
+}
+
+.tl-title {
+  margin: 0;
+  font: 400 1.3em/1.2 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #1f2a3a;
+}
+
+.tl-note {
+  margin: 0.2em 0 0;
+  font-size: 0.92em;
+  line-height: 1.45;
+  color: #42506a;
+}
+
+.tl-photo {
+  display: block;
+  width: min(100%, 14em);
+  margin-top: 0.5em;
+  padding: 0.35em 0.35em 1.2em;
+  background: #fff;
+  box-shadow: 0 0.15em 0.5em rgba(0, 0, 0, 0.2);
+  transform: rotate(-1.5deg);
+}
+
+.tl-empty {
+  margin: 2.4em 0 0;
+  text-align: center;
+  font: 400 1.25em/1.5 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #42506a;
+}
+
+/* The training log off the plyo box: a spiral notebook, open, on squared paper. */
+.reader-spread[data-layout='log'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: max(10.5px, calc(var(--ph) * 0.034));
+  color: #22262c;
+}
+
+.log-page {
+  position: relative;
+  margin: 1.2% 0;
+  padding: 9% 9% 8% 11%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background:
+    linear-gradient(to right, rgba(80, 120, 170, 0.16) 1px, transparent 1px) 0 0 / calc(var(--ph) * 0.04) calc(var(--ph) * 0.04),
+    linear-gradient(to bottom, rgba(80, 120, 170, 0.16) 1px, transparent 1px) 0 0 / calc(var(--ph) * 0.04) calc(var(--ph) * 0.04),
+    #f7f6f1;
+}
+
+.log-left {
+  margin-left: 0.6%;
+  padding: 9% 12% 8% 9%;
+}
+
+.log-right {
+  margin-right: 0.6%;
+}
+
+/* The spiral: punched holes down the inside edge of each page. */
+.log-left::after,
+.log-right::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.1em;
+  background: radial-gradient(circle at 50% 50%, #2a2d33 0.22em, transparent 0.25em) 0 0 / 100% 1.2em repeat-y;
+}
+
+.log-left::after {
+  right: 0.2em;
+}
+
+.log-right::before {
+  left: 0.2em;
+}
+
+.log-kicker {
+  margin: 0;
+  font: 700 0.7em/1 var(--sans);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #5a8f12;
+}
+
+.log-page h2 {
+  margin: 0.3em 0 0.8em;
+  font: 800 1.8em/1.05 var(--sans);
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.log-head {
+  margin: 0 0 0.6em;
+  padding-bottom: 0.25em;
+  border-bottom: 2px solid #22262c;
+  font: 700 0.85em/1.2 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.log-prs {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.log-prs th,
+.log-prs td {
+  padding: 0.45em 0;
+  border-bottom: 1px dashed rgba(34, 38, 44, 0.25);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.log-prs th {
+  font-weight: 600;
+}
+
+.log-weight {
+  padding-left: 0.6em;
+  font: 400 1.35em/1 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #1d3f8a;
+  white-space: nowrap;
+}
+
+.log-date {
+  padding-left: 0.6em;
+  text-align: right !important;
+  font-size: 0.78em;
+  color: #6a707a;
+  white-space: nowrap;
+}
+
+.log-day {
+  margin: 0 0 0.9em;
+}
+
+.log-day h4 {
+  display: flex;
+  gap: 0.6em;
+  align-items: baseline;
+  margin: 0 0 0.25em;
+  font: 700 1em/1.2 var(--sans);
+}
+
+.log-dayname {
+  color: #5a8f12;
+}
+
+.log-focus {
+  font-weight: 500;
+  color: #4a505a;
+}
+
+.log-day ul {
+  margin: 0;
+  padding: 0 0 0 1.1em;
+  font: 400 1.05em/1.45 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #1d3f8a;
+}
+
+.log-empty {
+  margin: 1.6em 0 0;
+  font: 400 1.15em/1.5 'Bradley Hand', 'Segoe Print', 'Comic Neue', cursive;
+  color: #4a505a;
+}

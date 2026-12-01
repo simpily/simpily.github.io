@@ -1,0 +1,22 @@
+{
+  "name": "night-wander",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "夜遊 (Night Wander): a personal site you scroll through: miss the last train, walk the street, take a taxi over the bridge, watch the sunrise.",
+  "scripts": {
+    "dev": "vite",
+    "dev:lan": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

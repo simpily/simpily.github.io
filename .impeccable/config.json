@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-29T09:45:32.405Z",
+        "reason": "Claude: the remaining glows are the neon dot by the name and the amber LED-style clock, which are part of the neon-city theme the user chose; the Next button glow was removed"
+      },
+      {
+        "rule": "hero-eyebrow-chip",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-29T10:15:01.782Z",
+        "reason": "user confirmed: keep the numbered chapter labels above each heading"
+      }
+    ]
+  }
+}
