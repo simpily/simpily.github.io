@@ -118,8 +118,10 @@ export function buildRealCity(opts: {
   lowTier: boolean
   holes: Hole[]
   skipRoad: (x: number, z: number) => boolean
+  /** Openings in the ground under everything (world x and z): the stairs down to the station. */
+  floorHoles?: { x0: number; x1: number; z0: number; z1: number }[]
 }) {
-  const { corridor, lowTier, holes, skipRoad } = opts
+  const { corridor, lowTier, holes, skipRoad, floorHoles = [] } = opts
   const group = new THREE.Group()
   const r = rng(852)
 
@@ -612,11 +614,25 @@ export function buildRealCity(opts: {
   // Pavement everywhere else, just under the hand-built street.
   const paving = ground(52, '#34332f', true)
   const pm = new THREE.MeshStandardMaterial({ map: paving.map, roughnessMap: paving.rough, roughness: 1 })
-  pm.map!.repeat.set(1200 / 6, 1200 / 6)
-  pm.roughnessMap!.repeat.set(1200 / 6, 1200 / 6)
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), pm)
+  // Held back in depth, so the street's mirror a centimetre above always wins (far off they
+  // flickered); and open over the stairs up from the station, which it would cut across.
+  pm.polygonOffset = true
+  pm.polygonOffsetFactor = 2
+  pm.polygonOffsetUnits = 4
+  const outline = new THREE.Shape()
+  const [fx0, fx1, fz0, fz1] = [ROAD_X - 600, ROAD_X + 600, -630, 570]
+  // In the plane's own space, before it is laid flat: x is x, y is -z.
+  outline.moveTo(fx0, -fz1).lineTo(fx1, -fz1).lineTo(fx1, -fz0).lineTo(fx0, -fz0).closePath()
+  for (const h of floorHoles) {
+    const hole = new THREE.Path()
+    hole.moveTo(h.x0, -h.z1).lineTo(h.x0, -h.z0).lineTo(h.x1, -h.z0).lineTo(h.x1, -h.z1).closePath()
+    outline.holes.push(hole)
+  }
+  pm.map!.repeat.set(1 / 6, 1 / 6)
+  pm.roughnessMap!.repeat.set(1 / 6, 1 / 6)
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(outline), pm)
   floor.rotation.x = -Math.PI / 2
-  floor.position.set(ROAD_X, -0.01, -30)
+  floor.position.y = -0.01
   group.add(floor)
 
   /** The nearest building wall from the road centre along ±x at this z, for placing signs. */

@@ -376,8 +376,10 @@ export function buildCity(renderer: THREE.WebGLRenderer, lowTier: boolean): Worl
       ),
     )
   }
-  strip('wall', -1.6)
-  strip('wall', 1.6)
+  // A centimetre inside the opening in the platform wall, whose sides would otherwise share their
+  // plane for the wall's 30 cm depth (the doorway's corners flickered).
+  strip('wall', -1.59)
+  strip('wall', 1.59)
   strip('ceiling', 0)
   const stepMat = new THREE.MeshStandardMaterial({ color: 0x8b877e, roughness: 0.6 })
   slab(-7, -5, PLATFORM_Y - 0.4, PLATFORM_Y, -1.6, 1.6, stepMat)
@@ -762,7 +764,9 @@ export function buildCity(renderer: THREE.WebGLRenderer, lowTier: boolean): Worl
     for (let s = s0; s <= s1; s += 2) {
       const { p, right } = alley.at(s)
       for (const side of [-1, 1]) {
-        const x = p.x + right.x * half * side
+        // Trimmed at the kerb (under its stone): past it the road's own wet surface takes over, and
+        // two of them on one plane made the puddles there blink against each other.
+        const x = Math.min(p.x + right.x * half * side, FAR_KERB - 0.08)
         const z = p.y + right.y * half * side
         pos.push(x, y, z)
         uv.push(x / 8, z / 8)
@@ -879,6 +883,8 @@ export function buildCity(renderer: THREE.WebGLRenderer, lowTier: boolean): Worl
     lowTier,
     holes,
     skipRoad: nearLane,
+    // Over the stair tunnel (inside the exit's walls and the building it runs under).
+    floorHoles: [{ x0: -26.55, x1: -7, z0: -1.6, z1: 1.6 }],
   })
   add(real.group)
 

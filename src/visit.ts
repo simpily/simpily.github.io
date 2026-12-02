@@ -313,6 +313,7 @@ export class Visitor {
       this.inside.quat.slerp(this.near.quat, e)
     }
     const e = ease(this.k)
+    this.sound.indoors = this.k
     if (visit.via) {
       this.via.copy(visit.via).applyMatrix4(visit.group.matrixWorld)
       through(cam.position, this.street.pos, this.via, this.inside.pos, e)
@@ -417,6 +418,7 @@ export class Visitor {
 
   private finish(): void {
     const visit = this.visit
+    this.sound.indoors = 0
     if (visit) for (const spot of visit.hotspots) spot.glow.visible = false
     this.visit = null
     this.hovered = null

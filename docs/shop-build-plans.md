@@ -16,6 +16,10 @@ All positions are in room space, the same as `src/scenes/interiors/`:
 Camera spots are first guesses. Each one gets tuned in the browser, as the bookstore's was
 (its first spot had the table lamps in front of the favourites shelf).
 
+**Bookstore, changed after the planning board (Dec 2026):** the favourites book now stands on a
+brass rest at the front edge of the table of picks (not in a gap on the back case); the camera's
+look moved to (-3.85, 1.05, 1.5) so it and the own-works stand both fit a phone's view.
+
 ---
 
 ## 0. Groundwork (before the first new shop)
@@ -233,6 +237,10 @@ triangles for the whole shop. Where it differs from the plan:
   both fit from the door; the trophy itself, in the middle bay, does).
 - The trophy page comes out beside the trophy on a wide screen and under it on a tall one.
 - On a short screen the launcher drops its tab bar, intro and stats and keeps the list.
+- **Changed after the planning board (Dec 2026):** the VIP screen shows **clips**, not
+  achievements. The hotspot is `clips` ("My clips"); the launcher opens on its Clips tab, a grid of
+  highlight tiles from `CLIPS` in `src/data/games.ts` (placeholder tiles while it's empty). The
+  painted 3D screen shows the same grid.
 
 A 24-hour Hong Kong net café and esports room (網吧): dark walls, red neon, RGB glow under the
 desks. Glass front.
@@ -379,7 +387,7 @@ provide it:
 
 - **Electronics:** your actual desk items and devices.
 - **Café:** your favourite orders, and the recipes.
-- **Net café:** the games, achievements and any tournament results.
+- **Net café:** clips, and any tournament results.
 - **Gym:** training milestones, PRs and your programme.
 - **Photos:** any you'd like on the polaroids, screenshots or milestones. Images would go in
   `public/img/`.

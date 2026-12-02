@@ -727,7 +727,7 @@ const LIVE: Paint = (x, w, h, r) => {
   x.fill()
 }
 
-/** The VIP pod: a game launcher's home, its achievements tab open. */
+/** The VIP pod: a game launcher, its clips tab open: a grid of highlight thumbnails. */
 const LAUNCHER: Paint = (x, w, h) => {
   x.fillStyle = '#0f1117'
   x.fillRect(0, 0, w, h)
@@ -737,31 +737,41 @@ const LAUNCHER: Paint = (x, w, h) => {
     x.fillStyle = i === 1 ? '#ff3b4a' : '#2a2d38'
     x.fillRect(6, 10 + i * 18, 10, 10)
   }
-  ;['LIBRARY', 'ACHIEVEMENTS', 'FRIENDS'].forEach((t, i) => text(x, t, 30 + i * 62, 13, 7, 'left', i === 1 ? '#fff' : '#7d8290'))
+  ;['LIBRARY', 'CLIPS', 'FRIENDS'].forEach((t, i) => text(x, t, 30 + i * 62, 13, 7, 'left', i === 1 ? '#fff' : '#7d8290'))
   x.fillStyle = '#ff3b4a'
-  x.fillRect(92, 16, 58, 1.5)
-  const g = x.createLinearGradient(30, 22, w - 8, 72)
-  g.addColorStop(0, '#7a1020')
-  g.addColorStop(1, '#3a1a6a')
-  x.fillStyle = g
-  x.fillRect(30, 22, w - 38, 50)
-  text(x, 'ACHIEVEMENTS', 38, 42, 13, 'left', '#fff', 800)
-  text(x, 'LEVEL 48  ·  1,204 UNLOCKED', 38, 54, 7, 'left', '#f2d6dc', 600)
-  x.fillStyle = 'rgba(255,255,255,0.2)'
-  x.fillRect(38, 61, 130, 4)
-  x.fillStyle = '#ffd23d'
-  x.fillRect(38, 61, 92, 4)
-  for (let i = 0; i < 5; i++) {
-    const tx = 30 + i * 44
-    const tg = x.createLinearGradient(tx, 80, tx + 38, 118)
-    tg.addColorStop(0, `hsl(${i * 67 + 10},70%,55%)`)
-    tg.addColorStop(1, `hsl(${i * 67 + 50},70%,30%)`)
-    x.fillStyle = tg
-    x.fillRect(tx, 80, 38, 38)
-    x.fillStyle = 'rgba(255,255,255,0.15)'
-    x.fillRect(tx, 124, 38, 3)
-    x.fillStyle = '#ff3b4a'
-    x.fillRect(tx, 124, 38 * [0.9, 1, 0.55, 0.72, 0.3][i]!, 3)
+  x.fillRect(92, 16, 26, 1.5)
+  text(x, 'MY CLIPS', 30, 36, 12, 'left', '#fff', 800)
+  text(x, 'HIGHLIGHTS  ·  RECENT', 30, 47, 6.5, 'left', '#7d8290', 600)
+  // Four by two tiles: a still, a play mark, its length, a title bar under it.
+  const cols = 4
+  const gap = 7
+  const tw = (w - 30 - 8 - gap * (cols - 1)) / cols
+  const th = tw * 0.5625
+  for (let i = 0; i < 8; i++) {
+    const tx = 30 + (i % cols) * (tw + gap)
+    const ty = 54 + Math.floor(i / cols) * (th + 14)
+    const g = x.createLinearGradient(tx, ty, tx + tw, ty + th)
+    g.addColorStop(0, `hsl(${i * 61 + 200},55%,34%)`)
+    g.addColorStop(1, `hsl(${i * 61 + 250},55%,14%)`)
+    x.fillStyle = g
+    x.fillRect(tx, ty, tw, th)
+    x.fillStyle = 'rgba(10,11,16,0.55)'
+    x.beginPath()
+    x.arc(tx + tw / 2, ty + th / 2, 6, 0, Math.PI * 2)
+    x.fill()
+    x.fillStyle = '#fff'
+    x.beginPath()
+    x.moveTo(tx + tw / 2 - 2, ty + th / 2 - 3.5)
+    x.lineTo(tx + tw / 2 + 3.5, ty + th / 2)
+    x.lineTo(tx + tw / 2 - 2, ty + th / 2 + 3.5)
+    x.fill()
+    x.fillStyle = 'rgba(0,0,0,0.7)'
+    x.fillRect(tx + tw - 17, ty + th - 9, 15, 7)
+    text(x, `0:${String(18 + ((i * 7) % 40)).padStart(2, '0')}`, tx + tw - 9.5, ty + th - 3.5, 5, 'center', '#fff', 700)
+    x.fillStyle = 'rgba(255,255,255,0.14)'
+    x.fillRect(tx, ty + th + 4, tw * 0.8, 3)
+    x.fillStyle = 'rgba(255,255,255,0.07)'
+    x.fillRect(tx, ty + th + 9, tw * 0.5, 2.5)
   }
 }
 
@@ -1847,7 +1857,7 @@ export function furnishNetcafe(k: Kit): Furnished {
   const hotspots: Hotspot[] = []
   const back = place(root, -DEPTH, FLOOR, 0, Math.PI / 2)
 
-  // My achievements: you sit down at the VIP pod, in front of its curved screen.
+  // My clips: you sit down at the VIP pod, in front of its curved screen.
   {
     const vx = VIP.x
     const a = MON.w / 2 / MON.R
@@ -1867,7 +1877,7 @@ export function furnishNetcafe(k: Kit): Furnished {
       new THREE.Vector3(vx - ex, MON.y - MON.h / 2, ez),
       new THREE.Vector3(vx + ex, MON.y - MON.h / 2, ez),
     ].map((c) => c.applyMatrix4(back.matrix))
-    hotspots.push({ id: 'achievements', label: 'My achievements', hit, glow, anchor, page: 'launcher', sounds: { start: 'keys', open: 'chime' }, approach: { surface } })
+    hotspots.push({ id: 'clips', label: 'My clips', hit, glow, anchor, page: 'launcher', sounds: { start: 'keys', open: 'chime' }, approach: { surface } })
   }
 
   // My trophies: the champion's cup comes off the middle shelf, and its plaque comes out with it.

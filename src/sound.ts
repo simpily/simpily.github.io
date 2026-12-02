@@ -18,7 +18,7 @@ import { Radio, volumeGain } from './radio'
  * splashing on the wet street, dry on the summit's stone. Made here, as one-off sounds: the MTR door
  * chime, the crossing signal (slow ticks while you wait,
  * the rapid clatter while you cross), the taxi door's hinge and thunk, and on the bridge the
- * expansion joints, cars going by your window and the airliner's rumble.
+ * cars going by your window and the airliner's rumble.
  *
  * Browsers only allow sound after a click, tap or key, so the mix starts on the first one.
  */
@@ -57,12 +57,16 @@ const AT = {
 
 /** The groups of sound the listener can set the volume of (the music is the radio's own). */
 export type MixGroup = 'master' | 'rain' | 'ambience' | 'effects'
-const MIX_KEY = 'nw-mix'
+const MIX_KEY = 'nw-mix-2'
 const MASTER_LEVEL = 0.85
 
 export class Sound {
-  /** Volume settings, 0..1 (0.75 leaves a group as mixed), kept between visits. */
-  readonly mix: Record<MixGroup, number> = { master: 0.75, rain: 0.75, ambience: 0.75, effects: 0.75 }
+  /** Volume settings, 0..1 (0.75 leaves a group as mixed), kept between visits. The rain and the
+   *  city start lower, so the music and the footsteps come through. */
+  readonly mix: Record<MixGroup, number> = { master: 0.75, rain: 0.4, ambience: 0.35, effects: 0.75 }
+  /** How far into a shop you are, 0 (out in the lane) to 1 (inside); set by the visit. The rain
+   *  drops back and is heard through the glass. */
+  indoors = 0
   /** A bus per group: rain (street and roof), ambience (station, city, road, wind, birds, the
    *  train, tram, passing cars and the plane), effects (footsteps, doors, the crossing, chimes). */
   private buses: Partial<Record<Exclude<MixGroup, 'master'>, GainNode>> = {}
@@ -78,6 +82,9 @@ export class Sound {
   private buffers: Partial<Record<FileKey, AudioBuffer>> = {}
   private layers: Record<string, GainNode> = {}
   private rainFilter: BiquadFilterNode | null = null
+  /** The rain heard muffled (through the station roof, a shop's glass) and in the open: crossfaded. */
+  private rainMuffled: GainNode | null = null
+  private rainOpen: GainNode | null = null
   private enabledFlag: boolean
   private lastT = -1
   private nextBird = 0
@@ -85,7 +92,6 @@ export class Sound {
   private noiseBuf: AudioBuffer | null = null
   private echo: AudioNode | null = null
   private nextTick = 0
-  private nextJoint = 0
   private stepDist = 0
   private lastPos: { x: number; y: number; z: number } | null = null
 
@@ -195,8 +201,13 @@ export class Sound {
     // ---- recorded loops ----
     this.rainFilter = ctx.createBiquadFilter()
     this.rainFilter.type = 'lowpass'
-    this.rainFilter.frequency.value = 500
-    this.rainFilter.connect(layer('rain'))
+    this.rainFilter.frequency.value = 650
+    const rainLayer = layer('rain')
+    this.rainMuffled = ctx.createGain()
+    this.rainOpen = ctx.createGain()
+    this.rainOpen.gain.value = 0
+    this.rainFilter.connect(this.rainMuffled).connect(rainLayer)
+    this.rainOpen.connect(rainLayer)
     layer('roof')
     layer('wind')
     for (const key of Object.keys(FILES) as FileKey[]) {
@@ -209,7 +220,10 @@ export class Sound {
             const src = ctx.createBufferSource()
             src.buffer = buf
             src.loop = true
-            src.connect(key === 'rain' ? this.rainFilter! : this.layers[key]!)
+            if (key === 'rain') {
+              src.connect(this.rainFilter!)
+              src.connect(this.rainOpen!)
+            } else src.connect(this.layers[key]!)
             src.start(0, Math.random() * buf.duration)
           }
         })
@@ -511,17 +525,6 @@ export class Sound {
     }
   }
 
-  /** The tyres over an expansion joint: front wheels, then back. */
-  private joint() {
-    const ctx = this.ctx
-    if (!ctx) return
-    const now = ctx.currentTime
-    for (const dt of [0, 0.115]) {
-      this.tone({ at: now + dt, freq: 70, to: 45, dur: 0.16, gain: 0.35, attack: 0.002 })
-      this.burst({ at: now + dt, dur: 0.07, gain: 0.18, type: 'lowpass', freq: 300 })
-    }
-  }
-
   /** A car going by your window on the bridge: a swell of tyre roar sweeping past. */
   private whoosh(d: CarPass) {
     const ctx = this.ctx
@@ -785,12 +788,24 @@ export class Sound {
     }
     this.dawn = span(t, AT.rail, 1)
 
-    // Rain: muffled overhead on the platform, all around on the street, gone at the summit.
+    // Rain: muffled overhead on the platform, all around on the street, gone at the summit. Up the
+    // stairs the muffled rain crossfades into the open (equal power, so there's no dip or swell),
+    // and in a shop it drops back behind the glass again.
     const rainOut = (1 - inTaxi) * (1 - summit)
-    set('rain', rainOut * (0.35 + 0.65 * up))
-    this.rainFilter?.frequency.setTargetAtTime(500 + 17500 * up * up, now, 0.4)
+    const inside = smooth(this.indoors)
+    set('rain', rainOut * (0.35 + 0.65 * up) * (1 - 0.55 * inside))
+    const open = up * (1 - inside)
+    const fade = (g: GainNode | null, v: number) => {
+      if (!g) return
+      if (jumped) {
+        g.gain.cancelScheduledValues(now)
+        g.gain.setValueAtTime(v, now)
+      } else g.gain.setTargetAtTime(v, now, 0.25)
+    }
+    fade(this.rainMuffled, Math.cos((open * Math.PI) / 2))
+    fade(this.rainOpen, Math.sin((open * Math.PI) / 2))
     set('hum', 0.5 * (1 - up))
-    set('traffic', 0.35 * street)
+    set('traffic', 0.35 * street * (1 - 0.5 * inside))
     // The radio, while you ride (and the sound is on); the rain on the roof sits back under it.
     const onAir = this.enabledFlag && this.radioCue && t > AT.radio[0] && t < AT.radio[1]
     this.radio.setOnAir(onAir, jumped && !onAir)
@@ -843,11 +858,6 @@ export class Sound {
       this.nextTick = now + (walk ? 0.085 : 1.05)
     }
 
-    // The bridge's expansion joints, every few seconds while you're driving over it.
-    if (driving > 0.5 && t > 0.68 && t < 0.83 && now > this.nextJoint) {
-      if (this.nextJoint > 0) this.joint()
-      this.nextJoint = now + 3.2 + Math.random() * 1.6
-    }
     // Birds more often as the sun climbs.
     if (summit > 0.5 && this.dawn > 0.2 && now > this.nextBird) {
       this.bird(ctx)

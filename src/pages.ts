@@ -1,7 +1,7 @@
 import { FAVOURITES, OWN_WORKS } from './data/shelf'
 import { DESK, DEVICES } from './data/setup'
 import { ORDERS, RECIPES, type Recipe } from './data/cafe'
-import { GAMES, TROPHIES, type Game } from './data/games'
+import { CLIPS, TROPHIES, type Clip } from './data/games'
 import { MILESTONES, PROGRAMME, PRS } from './data/training'
 import type { Hotspot } from './scenes/interiors'
 
@@ -59,7 +59,7 @@ const CONTENT: Record<string, Content> = {
 }
 
 const RECIPES_INTRO = 'Things I cook and bake, one to a card.'
-const GAMES_INTRO = 'The games I’ve sunk the most hours into, and what I got out of them.'
+const CLIPS_INTRO = 'Plays worth keeping: the best moments from the games I play.'
 const TROPHIES_INTRO = 'Tournaments I’ve played in, and how I placed.'
 const JOURNEY_INTRO = 'Where training has taken me so far, milestone by milestone.'
 
@@ -253,90 +253,87 @@ function named(tag: 'span' | 'h3', cls: string, text: string, link?: string): HT
   return a
 }
 
-/** A game with no cover art: its initials, on a colour of its own that stays the same. */
-function coverTile(g: Game): HTMLElement {
-  const tile = el('div', 'launch-cover')
+/** A clip's tile: its still (or the game's initials on a colour of its own), a play mark and its length. */
+function clipThumb(c: Clip | null): HTMLElement {
+  const tile = el('div', 'clip-thumb')
   tile.setAttribute('aria-hidden', 'true')
-  if (g.cover) {
+  if (c?.thumb) {
     const img = el('img')
-    img.src = g.cover
+    img.src = c.thumb
     img.alt = ''
     img.loading = 'lazy'
     tile.append(img)
-    return tile
-  }
-  const hue = [...g.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17)
-  tile.style.setProperty('--hue', String(hue))
-  tile.textContent = g.title
-    .split(/\s+/)
-    .filter((w) => /\w/.test(w))
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('')
+  } else if (c) {
+    const name = c.game ?? c.title
+    tile.style.setProperty('--hue', String([...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 17)))
+    tile.append(
+      el(
+        'span',
+        'clip-initials',
+        name
+          .split(/\s+/)
+          .filter((w) => /\w/.test(w))
+          .slice(0, 2)
+          .map((w) => w[0]!.toUpperCase())
+          .join(''),
+      ),
+    )
+  } else tile.classList.add('clip-blank')
+  tile.append(el('span', 'clip-play'))
+  if (c?.length) tile.append(el('span', 'clip-length', c.length))
   return tile
 }
 
-/** One game in the library: its cover, name and details, how far through it I am, and its badges. */
-function gameRow(g: Game): HTMLLIElement {
-  const li = el('li', 'launch-game')
-  const info = el('div', 'launch-info')
-  info.append(named('h3', 'launch-name', g.title, g.link))
-  const meta = [g.platform, g.hours !== undefined && `${g.hours.toLocaleString('en')} h played`, g.rank].filter(Boolean).join(' · ')
-  if (meta) info.append(el('p', 'launch-meta', meta))
-  if (g.completion !== undefined) {
-    const pct = Math.round(Math.min(100, Math.max(0, g.completion)))
-    const bar = el('div', 'launch-progress')
-    const track = el('span', 'launch-track')
-    track.setAttribute('aria-hidden', 'true')
-    const fill = el('span', 'launch-fill')
-    fill.style.width = `${pct}%`
-    if (pct >= 100) bar.classList.add('launch-done')
-    track.append(fill)
-    bar.append(track, el('span', 'launch-pct', pct >= 100 ? '100% complete' : `${pct}% complete`))
-    info.append(bar)
+/** One clip in the grid: its tile, then its title and what it's from. Linked when it plays somewhere. */
+function clipCard(c: Clip): HTMLLIElement {
+  const li = el('li', 'clip')
+  const body: HTMLElement = c.link ? el('a', 'clip-link') : el('div', 'clip-link')
+  if (body instanceof HTMLAnchorElement) {
+    body.href = c.link!
+    body.target = '_blank'
+    body.rel = 'noopener'
   }
-  if (g.badges?.length) {
-    const badges = el('ul', 'launch-badges')
-    badges.setAttribute('aria-label', 'Achievements')
-    for (const b of g.badges) badges.append(el('li', undefined, b))
-    info.append(badges)
-  }
-  if (g.note) info.append(el('p', 'launch-note', g.note))
-  li.append(coverTile(g), info)
+  body.append(clipThumb(c), el('h3', 'clip-title', c.title))
+  const meta = [c.game, c.date].filter(Boolean).join(' · ')
+  if (meta) body.append(el('p', 'clip-meta', meta))
+  if (c.note) body.append(el('p', 'clip-note', c.note))
+  li.append(body)
   return li
 }
 
-/** A game launcher, dark, on its achievements tab: a summary across the top, then each game. */
+/** A game launcher, dark, on its clips tab: a grid of highlights (empty tiles until there are some). */
 function launcher(spot: Hotspot): HTMLElement[] {
   const app = el('div', 'launch-app')
   const bar = el('div', 'launch-bar')
   bar.setAttribute('aria-hidden', 'true')
-  bar.append(el('span', 'launch-mark'), el('span', 'launch-tab', 'Library'), el('span', 'launch-tab launch-on', 'Achievements'), el('span', 'launch-tab', 'Friends'), el('span', 'launch-online', 'Online'))
+  bar.append(el('span', 'launch-mark'), el('span', 'launch-tab', 'Library'), el('span', 'launch-tab launch-on', 'Clips'), el('span', 'launch-tab', 'Friends'), el('span', 'launch-online', 'Online'))
   const head = el('div', 'launch-head')
   const title = el('h2', undefined, spot.label)
   title.id = 'reader-title'
   const words = el('div', 'launch-words')
-  words.append(title, el('p', 'launch-intro', GAMES_INTRO))
+  words.append(title, el('p', 'launch-intro', CLIPS_INTRO))
   head.append(words)
-  const body = el('div', 'launch-body')
-  if (!GAMES.length) body.append(el('p', 'launch-empty', 'Still unlocking these. Come back soon.'))
-  else {
-    const hours = GAMES.reduce((n, g) => n + (g.hours ?? 0), 0)
-    const done = GAMES.filter((g) => (g.completion ?? 0) >= 100).length
+  if (CLIPS.length) {
     const stats = el('dl', 'launch-stats')
-    const stat = (value: string, label: string) => {
-      const d = el('div')
-      d.append(el('dt', undefined, label), el('dd', undefined, value))
-      stats.append(d)
-    }
-    stat(String(GAMES.length), GAMES.length === 1 ? 'Game' : 'Games')
-    if (hours) stat(hours.toLocaleString('en'), 'Hours')
-    if (GAMES.some((g) => g.completion !== undefined)) stat(String(done), 'Completed')
+    const d = el('div')
+    d.append(el('dt', undefined, CLIPS.length === 1 ? 'Clip' : 'Clips'), el('dd', undefined, String(CLIPS.length)))
+    stats.append(d)
     head.append(stats)
-    const list = el('ul', 'launch-list')
-    for (const g of GAMES) list.append(gameRow(g))
-    body.append(list)
   }
+  const body = el('div', 'launch-body')
+  const grid = el('ul', 'clip-grid')
+  if (CLIPS.length) for (const c of CLIPS) grid.append(clipCard(c))
+  else {
+    // Placeholders, until the clips are in.
+    grid.setAttribute('aria-hidden', 'true')
+    for (let i = 0; i < 8; i++) {
+      const li = el('li', 'clip clip-soon')
+      li.append(clipThumb(null), el('span', 'clip-bar'), el('span', 'clip-bar clip-bar-short'))
+      grid.append(li)
+    }
+    body.append(el('p', 'launch-empty', 'Clips are on their way. Come back soon.'))
+  }
+  body.append(grid)
   app.append(bar, head, body)
   return [app]
 }

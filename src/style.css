@@ -6,7 +6,7 @@
   --amber: #ffb347;
   --panel: rgba(10, 16, 28, 0.82);
   --line: rgba(255, 255, 255, 0.14);
-  --sans: 'Helvetica Neue', 'PingFang HK', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
+  --sans: 'Helvetica Neue', 'Segoe UI', Roboto, Arial, 'PingFang HK', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
 }
 
 * {
@@ -1846,7 +1846,7 @@ a.phone-entry-name {
   color: #67616f;
 }
 
-/* ---- the VIP pod's curved screen: a game launcher, dark, on its achievements tab --------------- */
+/* ---- the VIP pod's curved screen: a game launcher, dark, on its clips tab ---------------------- */
 .reader-spread[data-layout='launcher'] {
   font-size: max(11px, calc(var(--ph) * 0.032));
   color: #e8eaf0;
@@ -1949,125 +1949,127 @@ a.phone-entry-name {
   scrollbar-width: thin;
 }
 
-.launch-list {
+.clip-grid {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.6em;
+  grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+  gap: 0.9em 0.8em;
 }
 
-.launch-game {
-  display: grid;
-  grid-template-columns: 3.6em 1fr;
-  gap: 0.9em;
-  padding: 0.7em;
-  border-radius: 0.5em;
-  background: rgba(255, 255, 255, 0.04);
+.clip-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
 }
 
-.launch-cover {
+.clip-thumb {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 3.6em;
-  height: 3.6em;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 0.4em;
-  font-weight: 800;
-  font-size: 1em;
-  color: rgba(255, 255, 255, 0.92);
-  background: linear-gradient(135deg, hsl(var(--hue, 350) 70% 52%), hsl(calc(var(--hue, 350) + 50) 70% 28%));
+  border-radius: 0.45em;
+  background: linear-gradient(135deg, hsl(var(--hue, 350) 62% 42%), hsl(calc(var(--hue, 350) + 50) 62% 20%));
 }
 
-.launch-cover img {
+.clip-thumb img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.launch-info {
-  min-width: 0;
+.clip-initials {
+  font-size: 1.8em;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.28);
 }
 
-.launch-name {
-  margin: 0;
-  font-size: 1.05em;
+/* A round play mark in the middle of every tile. */
+.clip-play {
+  position: absolute;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: rgba(10, 11, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.clip-play::after {
+  content: '';
+  position: absolute;
+  left: 0.82em;
+  top: 0.6em;
+  border-style: solid;
+  border-width: 0.5em 0 0.5em 0.8em;
+  border-color: transparent transparent transparent #fff;
+}
+
+.clip-length {
+  position: absolute;
+  right: 0.45em;
+  bottom: 0.4em;
+  padding: 0.05em 0.4em;
+  border-radius: 0.25em;
+  font-size: 0.78em;
   font-weight: 700;
-  color: inherit;
+  font-variant-numeric: tabular-nums;
+  background: rgba(0, 0, 0, 0.7);
 }
 
-a.launch-name {
-  display: inline-block;
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 59, 74, 0.6);
-  text-underline-offset: 0.18em;
+a.clip-link:hover .clip-thumb,
+a.clip-link:focus-visible .clip-thumb {
+  outline: 2px solid #ff3b4a;
+  outline-offset: 2px;
 }
 
-.launch-meta {
+a.clip-link:hover .clip-play {
+  background: #ff3b4a;
+  border-color: #ff3b4a;
+}
+
+.clip-title {
+  margin: 0.5em 0 0;
+  font-size: 0.98em;
+  font-weight: 700;
+}
+
+.clip-meta,
+.clip-note {
   margin: 0.15em 0 0;
-  font-size: 0.88em;
+  font-size: 0.85em;
   color: rgba(232, 234, 240, 0.62);
 }
 
-.launch-progress {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-  margin-top: 0.45em;
-  font-size: 0.8em;
-  color: rgba(232, 234, 240, 0.7);
+/* Placeholders: dim tiles and grey bars where the titles will go. */
+.clip-thumb.clip-blank {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
 }
 
-.launch-track {
-  flex: 1;
-  height: 0.45em;
-  border-radius: 1em;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
+.clip-soon .clip-play {
+  opacity: 0.4;
 }
 
-.launch-fill {
+.clip-bar {
   display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #ff3b4a, #ff8a5c);
+  height: 0.6em;
+  margin-top: 0.6em;
+  border-radius: 0.3em;
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.launch-done .launch-fill {
-  background: linear-gradient(90deg, #e2ba62, #ffe39a);
-}
-
-.launch-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35em;
-  margin: 0.5em 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.launch-badges li {
-  padding: 0.15em 0.6em;
-  border-radius: 1em;
-  font-size: 0.78em;
-  color: #ffe39a;
-  background: rgba(226, 186, 98, 0.14);
-  border: 1px solid rgba(226, 186, 98, 0.35);
-}
-
-.launch-note {
-  margin: 0.45em 0 0;
-  font-size: 0.9em;
-  color: rgba(232, 234, 240, 0.75);
+.clip-bar-short {
+  width: 55%;
+  margin-top: 0.4em;
 }
 
 .launch-empty {
-  margin: 1.4em 0 0;
-  padding: 1.2em;
-  text-align: center;
+  margin: 0 0 0.9em;
   color: rgba(232, 234, 240, 0.6);
-  border: 1px dashed rgba(255, 255, 255, 0.15);
-  border-radius: 0.6em;
 }
 
 /* On a short screen (a phone), keep to the title and the list. */

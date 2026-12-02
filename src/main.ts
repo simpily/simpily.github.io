@@ -124,6 +124,8 @@ const dialogue = new Dialogue(
 
 /** Whether the opening lines are still to play (they wait for the first title to close). */
 let openingPending = false
+/** Whether the opening lines haven't come up yet: until they have, you can't leave the platform. */
+let openingDue = false
 const seek = params.get('t')
 if (seek !== null) director.jump(Number(seek))
 /** Set once the loading screen has lifted: titles and the opening wait for it. */
@@ -136,6 +138,7 @@ function begin() {
   setTimeout(() => sound.doorChime(), 400)
   setTimeout(() => director.next(clockNow()), 900)
   openingPending = true // the opening lines play once the first title has closed
+  openingDue = true
 }
 
 // Scrolling, swiping and the arrow keys move the walk on or back, but not while someone is
@@ -143,6 +146,8 @@ function begin() {
 const forward = () => {
   if (!started) return // not while the loading screen is up
   if (dialogue.active) return dialogue.nudge()
+  // On the platform, the opening lines come (and are read) before you head up the stairs.
+  if (openingDue && director.t < 0.13) return
   // Inside a shop, a step takes you back out to the lane first.
   if (visitor.active) return visitor.leave()
   closeShop()
@@ -603,7 +608,10 @@ function frame(ms: number) {
       // As the first title closes, you watch the train go.
       if (name === 'station' && openingPending) {
         openingPending = false
-        window.setTimeout(() => dialogue.play(OPENING), 900)
+        window.setTimeout(() => {
+          openingDue = false
+          dialogue.play(OPENING)
+        }, 900)
       }
       // Once the bridge's title has closed (its brackets take about 0.8 s), the hologram comes up
       // on your window and the radio starts.

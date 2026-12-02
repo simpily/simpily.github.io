@@ -37,7 +37,7 @@ export const shopHoldT = (i: number) => 0.375 + i * 0.04
 const PACE = 1.45
 const walk = (metres: number, min = 8) => Math.max(min, metres / PACE + 1)
 /** Metres from the lane's mouth to the first shop's hold, then from each shop's hold to the next. */
-const SHOP_METRES = [25.4, 7.9, 7.4, 16.3, 23.7]
+const SHOP_METRES = [25.4, 7.9, 13.1, 8.8, 23.7]
 
 export const STOPS: Stop[] = [
   { t: 0, dur: 0, name: 'arrive' },

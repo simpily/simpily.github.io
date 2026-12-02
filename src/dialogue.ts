@@ -31,7 +31,7 @@ export const MOMENTS: { at: number; lines: Line[] }[] = [
   // At the rail as the sun comes up (after its title)...
   { at: 0.945, lines: [{ speaker: 'Brady', text: 'This sunrise is really beautiful' }] },
   // ...and once it's fully up.
-  { at: 1, lines: [{ speaker: 'Brady', text: 'And… it’s so quiet up here' }] },
+  { at: 1, lines: [{ speaker: 'Brady', text: "And… it's so quiet up here" }] },
 ]
 
 /** Characters per second at normal speed. */

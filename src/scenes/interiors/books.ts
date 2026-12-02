@@ -280,15 +280,9 @@ export function furnishBooks(k: Kit): Furnished {
     // The floor darkens toward the case's foot.
     k.fade(len, 0.4, 0.002, 0.003, 0, [0, 0, 1], [1, 0, 0], 0.5)
   }
-  // Along the back, and down both sides (the right one stops short of the till). One bay of the
-  // back case is the owner's favourites: a gap on its eye-level shelf for the book that comes out.
+  // Along the back, and down both sides (the right one stops short of the till).
   const BACK = HALF * 2 - 0.1
-  const FAV_BAY = 4
-  const FAV_LEVEL = 3
-  const favZ0 = -BACK / 2 + (FAV_BAY * BACK) / Math.round(BACK)
-  const favZ1 = favZ0 + BACK / Math.round(BACK)
-  const favZ = (favZ0 + favZ1) / 2 + 0.06
-  k.group(-DEPTH + D, FLOOR, 0, 0, () => bookcase(BACK, 1.0, { bay: FAV_BAY, level: FAV_LEVEL, z: favZ, half: 0.03 }))
+  k.group(-DEPTH + D, FLOOR, 0, 0, () => bookcase(BACK, 1.0))
   const leftLen = DEPTH - D - 0.45
   k.group(-DEPTH + D + leftLen / 2, FLOOR, HALF - D, Math.PI / 2, () => bookcase(leftLen, 0.95))
   const rightLen = 1.95
@@ -868,17 +862,9 @@ export function furnishBooks(k: Kit): Furnished {
   const root = new THREE.Group()
   const hotspots: Hotspot[] = []
 
-  // My favourites: one bay of the back case, its book pulled a little proud of the others.
+  // My favourites: lying on the table of picks, at its front edge, in front of the staff picks.
   {
-    const bay = place(root, -DEPTH + D, FLOOR, 0, 0)
-    const bw = favZ1 - favZ0
-    const glow = glowMesh(bw + 0.06, TOP + 0.12)
-    glow.rotation.y = Math.PI / 2
-    glow.position.set(0.035, TOP / 2 + 0.02, (favZ0 + favZ1) / 2)
-    const hit = hitBox(D + 0.1, TOP, bw)
-    hit.position.set(-D / 2 + 0.05, TOP / 2, (favZ0 + favZ1) / 2)
-    const anchor = new THREE.Object3D()
-    anchor.position.set(0.05, TOP - 0.25, (favZ0 + favZ1) / 2)
+    const FAV = { x: TX + 0.62, z: TZ + 0.3, top: FLOOR + 0.81 }
     const cover = bookCover((x, w, h) => {
       // Green cloth, a gold frame, the title stamped in gold.
       x.fillStyle = '#1f3a2c'
@@ -906,11 +892,25 @@ export function furnishBooks(k: Kit): Furnished {
       x.fillText('藏', w / 2, 369)
     })
     const book = new Book(0.17, 0.25, 0.05, { cover, atlas: k.atlas.texture, spine: spineCell(spineRow, 5), binding: 0x1f3a2c })
-    // Spine out (+x in the case), standing on the shelf, sticking out 4 cm.
-    book.root.rotation.y = Math.PI
-    book.root.position.set(-0.01 - book.w / 2 + 0.04, LEVELS[FAV_LEVEL]! + book.h / 2 + 0.002, favZ)
-    bay.add(glow, hit, anchor, book.root)
-    hotspots.push({ id: 'favorites', label: 'My favourite books', hit, glow, anchor, page: 'spread', sounds: BOOK_SOUNDS, fly: { item: book, out: new THREE.Vector3(-0.16, 0.01, 0) } })
+    // Propped up on a little brass rest, its cover turned to the door.
+    const holder = place(root, FAV.x, FAV.top, FAV.z, Math.PI / 2 + 0.12)
+    const lean = 0.9
+    const head = new THREE.Vector3(0, Math.cos(lean - Math.PI / 2), Math.sin(lean - Math.PI / 2))
+    const face = new THREE.Vector3(0, -Math.sin(lean - Math.PI / 2), Math.cos(lean - Math.PI / 2))
+    book.root.rotation.x = lean - Math.PI / 2
+    book.root.position.copy(head.multiplyScalar(book.h / 2)).addScaledVector(face, book.t / 2)
+    holder.add(book.root)
+    k.box(0.006, 0.16, 0.012, brass, FAV.x - 0.1, FAV.top + 0.07, FAV.z, [0, 0.12, -0.55])
+    k.box(0.07, 0.006, 0.2, brass, FAV.x + 0.01, FAV.top + 0.003, FAV.z, [0, 0.12, 0])
+    const glow = glowMesh(0.42, 0.34)
+    glow.rotation.x = -Math.PI / 2
+    glow.position.set(FAV.x, FAV.top + 0.004, FAV.z)
+    const hit = hitBox(0.36, 0.16, 0.28)
+    hit.position.set(FAV.x, FAV.top + 0.08, FAV.z)
+    const anchor = new THREE.Object3D()
+    anchor.position.set(FAV.x, FAV.top + 0.34, FAV.z)
+    root.add(glow, hit, anchor)
+    hotspots.push({ id: 'favorites', label: 'My favourite books', hit, glow, anchor, page: 'spread', sounds: BOOK_SOUNDS, fly: { item: book, out: new THREE.Vector3(0, 0, 0.12) } })
   }
 
   // My own works: the stand at the front, its top middle book the one that comes off.
@@ -962,9 +962,9 @@ export function furnishBooks(k: Kit): Furnished {
 
   return {
     light: { color: 0xffd2a0, intensity: 16, at: [-2.0, FLOOR + 2.55, 0.3] },
-    // In the doorway on the left: the stand to your left, the favourites straight ahead, clear of
-    // the table and its lamps.
-    visit: { eye: new THREE.Vector3(0.95, 1.65, 1.3), look: new THREE.Vector3(-3.85, 1.3, 1.95), hotspots, root },
+    // In the doorway on the left: the stand to your left, the favourites on the table to your
+    // right (both inside a phone's view), the back case beyond.
+    visit: { eye: new THREE.Vector3(0.95, 1.65, 1.3), look: new THREE.Vector3(-3.85, 1.05, 1.5), hotspots, root },
   }
 }
 

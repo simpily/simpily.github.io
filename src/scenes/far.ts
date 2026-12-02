@@ -285,6 +285,8 @@ export function towers(
   const tile = (style: Style): [number, number] => (style === 'podium' ? [12, 4.5] : [6, 24])
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.95 })
   const glowBase = new Map<THREE.MeshStandardMaterial, number>()
+  /** Seconds, for the windows that switch on and off (shared by every facade's shader). */
+  const clock = { value: 0 }
   const texCache = new Map<string, { map: THREE.Texture; glow: THREE.Texture }>()
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff2a1a, emissiveIntensity: 3 })
   const crownMats = [0xcfe6ff, 0xffe2b0, 0xbfffe8].map(
@@ -308,7 +310,62 @@ export function towers(
     })
     // On a cylinder the texture wraps once around, so a face is the whole circumference.
     const faceW = shape === 'round' ? '3.14159 * sx' : '(abs(normal.x) > 0.5 ? sz : sx)'
+    // Lives behind the windows: each window (16 bays by 8 floors to an office tile, 4 by 8 to a
+    // flat's) has its own clock, and now and then its light goes on or off, so the skyline is never
+    // quite the same twice. [bays, floors, the window's bottom and top within a floor, its side margin]
+    const grid = style === 'office' ? [16, 8, 0.24, 0.98, 0.07] : style === 'residential' || style === 'estate' ? [4, 8, 0.3, 0.78, 0.15] : null
     mat.onBeforeCompile = (shader) => {
+      if (grid) {
+        shader.uniforms.uClock = clock
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vSeed;')
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              vSeed = fract(instanceMatrix[3].x * 0.0137 + instanceMatrix[3].z * 0.0291 + normal.x * 0.31 + normal.z * 0.57);
+            #else
+              vSeed = 0.0;
+            #endif`,
+          )
+        const [cols, rows, lo, hi, side] = grid.map((n) => n.toFixed(3))
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform float uClock;
+            varying float vSeed;
+            float wHash(vec3 p) {
+              p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+              p += dot(p, p.yzx + 33.33);
+              return fract((p.x + p.y) * p.z);
+            }`,
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+            {
+              vec2 g = vEmissiveMapUv * vec2(${cols}, ${rows});
+              vec2 cell = floor(g);
+              vec2 f = fract(g);
+              float win = step(${side}, f.x) * step(f.x, 1.0 - ${side}) * step(${lo}, f.y) * step(f.y, ${hi});
+              if (win > 0.0) {
+                vec3 id = vec3(cell, vSeed * 997.0);
+                // Each window keeps its state for 20 to 90 seconds, then may flip.
+                float period = 20.0 + 70.0 * wHash(id + 1.7);
+                float slot = floor(uClock / period + wHash(id + 4.1));
+                float on = step(0.74, wHash(id + slot * 13.1));
+                // Warm mostly, a few cool; a little dimmer up close to the frame.
+                vec3 tint = wHash(id + 9.3) < 0.8 ? vec3(1.0, 0.78, 0.48) : vec3(0.72, 0.84, 1.0);
+                // A window already lit in the texture goes dark now and then; a dark one comes on.
+                float painted = min(1.0, dot(emissiveColor.rgb, vec3(0.6)));
+                float off = step(0.88, wHash(id + slot * 7.7 + 5.5));
+                totalEmissiveRadiance *= 1.0 - off * painted;
+                totalEmissiveRadiance += emissive * tint * on * (1.0 - painted) * (0.45 + 0.4 * wHash(id + 2.9));
+              }
+            }`,
+          )
+      }
       shader.vertexShader = shader.vertexShader.replace(
         '#include <uv_vertex>',
         `#include <uv_vertex>
@@ -327,7 +384,7 @@ export function towers(
         #endif`,
       )
     }
-    mat.customProgramCacheKey = () => `${style}|${shape}|${tu}|${tv}`
+    mat.customProgramCacheKey = () => `${style}|${shape}|${tu}|${tv}|${grid ? 'lives' : ''}`
     glowBase.set(mat, mat.emissiveIntensity)
     return mat
   }
@@ -428,6 +485,7 @@ export function towers(
     tick(time: number) {
       // Aircraft warning lights pulse slowly and smoothly rather than snapping on and off.
       beaconMat.emissiveIntensity = 0.6 + 1.0 * (0.5 + 0.5 * Math.sin(time * 1.6))
+      clock.value = time
     },
   }
 }
