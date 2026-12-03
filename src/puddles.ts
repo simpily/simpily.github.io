@@ -4,6 +4,11 @@
  * half a metre across, and in each a drop lands somewhere new every second or so. Its ring spreads
  * and fades, bending the reflection as it passes and catching a little light on its crest. Two
  * such layers, offset, so the drops don't line up. Far off the rings fade out (they'd only shimmer).
+ *
+ * Wet asphalt doesn't mirror a light as a point: it smears it into a long vertical streak. So the
+ * reflection is also sampled up and down the screen, and each pixel keeps the brightest of those
+ * samples (fading with distance along the streak): bright signs and lamps stretch into streaks,
+ * while dark surroundings stay as they were.
  */
 
 const RIPPLES = /* glsl */ `
@@ -101,6 +106,27 @@ export const RippleReflectorShader = {
       vec4 uv = vUv;
       uv.xy += w.xy * 0.005 * vUv.w;
       vec4 base = texture2DProj(tDiffuse, uv);
+      // The streak: mostly toward you (down the screen), a little the other way; shorter far off.
+      float len = 0.075 * mix(1.0, 0.45, smoothstep(6.0, 40.0, vDist));
+      vec3 smear = base.rgb;
+      #ifdef LOW_TIER
+      const int TAPS = 6;
+      #else
+      const int TAPS = 12;
+      #endif
+      for (int i = 1; i <= TAPS; i++) {
+        float k = float(i) / float(TAPS);
+        // A wobble across the streak, so it reads as water rather than a smeared photo.
+        float wob = sin(k * 9.0 + vGround.x * 3.1 + uTime * 1.7) * 0.0018;
+        vec4 up = uv;
+        up.xy += vec2(wob, len * k) * vUv.w;
+        vec4 down = uv;
+        down.xy += vec2(-wob, -len * 0.35 * k) * vUv.w;
+        float fall = (1.0 - k) * (1.0 - k);
+        smear = max(smear, texture2DProj(tDiffuse, up).rgb * fall);
+        smear = max(smear, texture2DProj(tDiffuse, down).rgb * fall * 0.8);
+      }
+      base.rgb = mix(base.rgb, smear, 0.85);
       vec3 c = blendOverlay(base.rgb, color);
       // The crests catch the light: brighter where the reflection is bright, a faint sheen elsewhere.
       c += c * w.z * 0.45 + vec3(0.02, 0.024, 0.03) * w.z;

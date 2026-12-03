@@ -509,6 +509,8 @@ export function buildCity(renderer: THREE.WebGLRenderer, lowTier: boolean): Worl
   for (const tx of TRACKS) for (const o of [-0.53, 0.53]) slab(tx + o - 0.04, tx + o + 0.04, 0.0, 0.1, Z0, Z1, railMat)
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x1f4a33, roughness: 0.5, metalness: 0.5 })
   const lampHead = glowMat(0xffb070, 2.4)
+  /** Where each lamp head hangs, for the cones of light under them (below). */
+  const lampHeads: THREE.Vector3[] = []
   for (let z = Z1 - 8; z > Z0; z -= 32) {
     slab(ROAD_X - 0.14, ROAD_X + 0.14, 0, 9, z - 0.14, z + 0.14, poleMat)
     slab(ROAD_X - 2.4, ROAD_X + 2.4, 6.6, 6.75, z - 0.06, z + 0.06, poleMat)
@@ -517,6 +519,75 @@ export function buildCity(renderer: THREE.WebGLRenderer, lowTier: boolean): Worl
       const hx = ROAD_X + side * 5.3
       slab(hx - 0.5, hx + 0.5, 8.65, 8.8, z - 0.22, z + 0.22, lampHead)
       halos.push([hx, 8.55, z, '#ffab5e', 4.5])
+      lampHeads.push(new THREE.Vector3(hx, 8.62, z))
+    }
+  }
+  // A cone of light under each lamp: the rain-filled air it lights up. Brightest under the head,
+  // fading toward the ground and toward its edges, with streaks of falling rain glinting in it.
+  const coneMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xffb06a) } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      varying vec3 vLocal;
+      varying float vDown;
+      void main() {
+        vLocal = position;
+        vDown = 1.0 - uv.y;
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWorld = w.xyz;
+        vNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColor;
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      varying vec3 vLocal;
+      varying float vDown;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec3 toEye = cameraPosition - vWorld;
+        float dist = length(toEye);
+        // Soft at the silhouette, so it reads as a volume rather than a surface.
+        float facing = abs(dot(vNormal, toEye / dist));
+        float edge = facing * facing;
+        // Strong just under the head, a faint pool of it by the ground.
+        float down = clamp(vDown, 0.0, 1.0);
+        float fall = pow(1.0 - down, 1.8) * 0.85 + 0.15 * smoothstep(0.75, 1.0, down);
+        // Rain caught in the light: thin streaks falling through it.
+        float around = atan(vLocal.x, vLocal.z) * 9.0;
+        float r = noise(vec2(around * 2.3, vWorld.y * 0.6 + uTime * 7.0));
+        float streak = 0.55 + 1.1 * smoothstep(0.62, 0.95, r);
+        // Fade out up close (walking under one) and far away.
+        float near = smoothstep(1.5, 5.0, dist) * (1.0 - smoothstep(60.0, 110.0, dist));
+        float a = max(0.5 * edge * fall * streak * near, 0.0);
+        gl_FragColor = vec4(uColor * a, 1.0);
+      }
+    `,
+  })
+  {
+    const coneH = 8.5
+    const coneGeo = new THREE.CylinderGeometry(0.45, 3.1, coneH, 28, 1, true).translate(0, -coneH / 2, 0)
+    for (const at of lampHeads) {
+      const cone = new THREE.Mesh(coneGeo, coneMat)
+      cone.position.copy(at)
+      cone.renderOrder = 3
+      // Its shader works in the cone's own space, so it isn't merged with the others.
+      cone.userData.keep = true
+      add(cone)
     }
   }
   for (const [x, z] of [
@@ -1098,7 +1169,7 @@ export function buildCity(renderer: THREE.WebGLRenderer, lowTier: boolean): Worl
     for (const o of [...scene.children]) {
       const m = o as THREE.Mesh
       if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) continue
-      if ((m as unknown as { isReflector?: boolean }).isReflector || m.userData.shop || m === sk.mesh) continue
+      if ((m as unknown as { isReflector?: boolean }).isReflector || m.userData.shop || m.userData.keep || m === sk.mesh) continue
       const list = groups.get(m.material) ?? []
       list.push(m)
       groups.set(m.material, list)
@@ -1141,6 +1212,7 @@ export function buildCity(renderer: THREE.WebGLRenderer, lowTier: boolean): Worl
     update(t, time, camera) {
       real.update(time)
       mirrorMat.uniforms.uTime!.value = time
+      coneMat.uniforms.uTime!.value = time
       // The doors slide shut as the chime sounds; then the train pulls out, slowly then quickly, and
       // is gone into the tunnel.
       built.setDoors(1 - smooth(span(t, 0, DOORS_T)))

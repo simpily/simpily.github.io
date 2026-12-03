@@ -902,11 +902,12 @@ export function furnishBooks(k: Kit): Furnished {
     holder.add(book.root)
     k.box(0.006, 0.16, 0.012, brass, FAV.x - 0.1, FAV.top + 0.07, FAV.z, [0, 0.12, -0.55])
     k.box(0.07, 0.006, 0.2, brass, FAV.x + 0.01, FAV.top + 0.003, FAV.z, [0, 0.12, 0])
-    const glow = glowMesh(0.42, 0.34)
+    // The whole table top glows (and can be clicked), not just the book on it.
+    const glow = glowMesh(1.5 + 0.16, 0.86 + 0.16)
     glow.rotation.x = -Math.PI / 2
-    glow.position.set(FAV.x, FAV.top + 0.004, FAV.z)
-    const hit = hitBox(0.36, 0.16, 0.28)
-    hit.position.set(FAV.x, FAV.top + 0.08, FAV.z)
+    glow.position.set(TX, FAV.top + 0.004, TZ)
+    const hit = hitBox(1.55, 0.4, 0.9)
+    hit.position.set(TX, FAV.top + 0.2, TZ)
     const anchor = new THREE.Object3D()
     anchor.position.set(FAV.x, FAV.top + 0.34, FAV.z)
     root.add(glow, hit, anchor)

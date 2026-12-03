@@ -63,32 +63,51 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 if (lowTier) bloom.resolution.set(innerWidth / 2, innerHeight / 2)
 composer.addPass(renderPass)
 composer.addPass(bloom)
-// A light film grade: lifted blacks toward blue, warmer highlights, vignette, fine grain.
+composer.addPass(new OutputPass())
+// The film grade, on the finished (tone-mapped) picture: split toning (teal shadows and warm
+// magenta highlights at night, violet shadows and gold highlights at sunrise), a gentle S-curve,
+// a touch more colour, a soft vignette and fine animated grain, stronger in the shadows.
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uSeed: { value: 0 }, uDawn: { value: 0 }, uAspect: { value: 1 } },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform float uTime;
+    uniform float uSeed;
+    uniform float uDawn;
+    uniform float uAspect;
     varying vec2 vUv;
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float hash(vec2 p) {
+      vec3 q = fract(vec3(p.xyx) * 0.1031);
+      q += dot(q, q.yzx + 33.33);
+      return fract((q.x + q.y) * q.z);
+    }
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c += vec3(0.004, 0.007, 0.014) * (1.0 - smoothstep(0.0, 0.25, l));
-      c *= mix(vec3(1.0), vec3(1.05, 1.0, 0.94), smoothstep(0.3, 1.5, l));
-      vec2 d = vUv - 0.5;
-      c *= 1.0 - dot(d, d) * 0.9;
-      c += (hash(vUv * 1024.0 + uTime) - 0.5) * 0.012;
+      // Split toning.
+      vec3 shadow = mix(vec3(-0.018, 0.010, 0.032), vec3(0.004, -0.004, 0.026), uDawn);
+      vec3 high = mix(vec3(0.030, -0.006, 0.018), vec3(0.040, 0.016, -0.026), uDawn);
+      c += shadow * (1.0 - smoothstep(0.0, 0.45, l)) + high * smoothstep(0.45, 1.0, l);
+      // A gentle S-curve, and a little more saturation.
+      c = clamp(c, 0.0, 1.0);
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+      l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.08);
+      // Vignette, round whatever the screen's shape.
+      vec2 d = (vUv - 0.5) * vec2(max(uAspect, 1.0), max(1.0 / uAspect, 1.0));
+      c *= 1.0 - 0.32 * smoothstep(0.3, 0.9, length(d));
+      // Grain: new every frame, fine, and mostly in the darker tones.
+      vec2 px = gl_FragCoord.xy;
+      float g = hash(px + uSeed * 917.0) + hash(px * 1.37 - uSeed * 531.0) - 1.0;
+      c += g * 0.03 * (1.0 - 0.7 * smoothstep(0.1, 0.8, l));
       gl_FragColor = vec4(c, 1.0);
     }
   `,
 })
 composer.addPass(grade)
-composer.addPass(new OutputPass())
 
 /** Portrait screens widen the view instead of changing the path. */
 function fitFov() {
@@ -670,7 +689,10 @@ function frame(ms: number) {
   const overHolo = hologram ? hologram.point(holoAt(t)) : false
   document.body.classList.toggle('hovering', hovered !== null || overSpot || overHolo || linkAt(t) !== null)
 
-  grade.uniforms.uTime!.value = (ms % 1000) / 1000
+  grade.uniforms.uSeed!.value = Math.random()
+  grade.uniforms.uAspect!.value = innerWidth / innerHeight
+  // The grade warms as the sun comes up at the summit.
+  grade.uniforms.uDawn!.value = Math.min(1, Math.max(0, (t - 0.912) / (1 - 0.912)))
   applyPending()
   composer.render()
   adapt(ms)
